@@ -1,0 +1,83 @@
+{
+  "version": "v0.1.0",
+  "time": "2026-11-30T15:26:40Z",
+  "module_prefix": "go.lancedb.io/lancedb-go/artifacts",
+  "base_url": "https://go.lancedb.io",
+  "go_version": "1.21.0",
+  "source_repo": "lancedb/lancedb-c",
+  "source_release": "v0.1.0",
+  "source_commit": "e90c28322e6fcc253d6ed55b60d9251359180699",
+  "source_tag_object": "23a91cb0a6acc207abd44cf0088af0a8a831f44d",
+  "source_tag_type": "annotated",
+  "download_base_url": "https://github.com/lancedb/lancedb-c/releases/download/v0.1.0",
+  "header_sha256": "79641a9e2c77367ee640eb33447c04a9638a0d5354997f61e1ee9e47d8975b65",
+  "license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+  "targets": {
+    "linux-amd64": {
+      "archive": "lancedb-c-e90c28322e6fcc253d6ed55b60d9251359180699-linux-amd64.tar.gz",
+      "archive_sha256": "08c711ccfc92aa2bfd748d92fcb81299c5a8fcfe813eed6ef5f8ebaca527c1f7",
+      "library": "lib/liblancedb.so.0.1",
+      "library_sha256": "75e3e8af13e96152f4eb24bf8d69f957dac167e9d76dca239196f290dc06c7c4",
+      "candidate_artifact_go_sha256": "57bae0b154ce62655543c62d13a4b0df35c3ccd2079c0cef3fc79aaaa1d363c8",
+      "candidate_go_mod_sha256": "8b821cd118fbf12ed212e344cdf18b677d63666d3f24e9bec52cc585e3215b8a",
+      "candidate_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "candidate_payload_sha256": "8f4f3c2589c5cd9ac5a4b4c107887fd84e9b3fa4183dc569ea612396ad0fbf5c",
+      "payload_name": "liblancedb.so.zst",
+      "module_zip_h1": "h1:vpHjwFKsfxHVtLbvJdyva2xMNh4YfscWWTVZVezEjXM=",
+      "module_gomod_h1": "h1:N6CinRlHCF09hIeN/oXvk8ZaxweJKmzlDgeH8t+vyAw="
+    },
+    "linux-arm64": {
+      "archive": "lancedb-c-e90c28322e6fcc253d6ed55b60d9251359180699-linux-arm64.tar.gz",
+      "archive_sha256": "ac4c5e345a15a9b275a0a88bafe722ae140790b00f1f34851c718e8e4efd0a33",
+      "library": "lib/liblancedb.so.0.1",
+      "library_sha256": "41474d56cc44794e18a50d2d912408daf72876c9775615b60ac8f5cf02af25d1",
+      "candidate_artifact_go_sha256": "04f0ce2c3074f50727957d423500ec7b055c0ca399ffca9291ea02241aa4786c",
+      "candidate_go_mod_sha256": "8f1f64b672d8855164b1560fb4b555d7d35a6eb0a20f7d7cced0f1cbb2b3eabb",
+      "candidate_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "candidate_payload_sha256": "6a3a1c1b8e7eaaf9135655254e39c4f191cb23238ea7ebe94555ab9deab203fa",
+      "payload_name": "liblancedb.so.zst",
+      "module_zip_h1": "h1:v3IUkgU03FYX4LFGndPEJlWDHyz1g58cGui1sRAG7yU=",
+      "module_gomod_h1": "h1:AGx/IaS9Pn5ZoNcAM6+fAll1qkNqqAm0f4Q6dze506E="
+    },
+    "darwin-arm64": {
+      "archive": "lancedb-c-e90c28322e6fcc253d6ed55b60d9251359180699-darwin-arm64.tar.gz",
+      "archive_sha256": "2201635f7a0fdc020e7468fdc71ae8bcd1eafe21d75a039378f329bfd4eb118d",
+      "library": "lib/liblancedb.dylib",
+      "library_sha256": "da225c37e0f7f07728d9ae8a3308b8337681345c625b620c1550f3fef0b764c4",
+      "candidate_artifact_go_sha256": "ed69b05d745239e52614f1ad667ba00d9ee2a6c1a680561ce53d74282c51ec94",
+      "candidate_go_mod_sha256": "93abfdcf652c07bb8a943d528e87219e5b38e0d45594b0760c3afc464fdd0c7a",
+      "candidate_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "candidate_payload_sha256": "5f68fd3d5353f2365b51a0a93cf22be408573e586f738d4877856a54b1a4b512",
+      "payload_name": "liblancedb.dylib.zst",
+      "module_zip_h1": "h1:xNR9MzL7rx7js3zueqn4gy8j96AE2TqJ+CgvzYKwFd0=",
+      "module_gomod_h1": "h1:HA46k5nR8tQ+Fl1i7LQrRK031No8NaVDKmAxnZdsUF0="
+    },
+    "windows-amd64": {
+      "archive": "lancedb-c-e90c28322e6fcc253d6ed55b60d9251359180699-windows-amd64.tar.gz",
+      "archive_sha256": "60596638782124f59692bc76dda4b2f470c3059998319aab29dc41e57ee1a0d0",
+      "library": "lib/lancedb.dll",
+      "library_sha256": "097e8d0c3fc7a6824d69f15b056b73f12981f2fe331912e47f05c5aaf50b3af2",
+      "candidate_artifact_go_sha256": "060ece8371d242e6c2ce6fe304a59c1d25544088b66e8f1cd62be488047a3c9d",
+      "candidate_go_mod_sha256": "52bed53ad2c921d8c43ede951cee854c04cde4a6c280ca40cd367bed9363a904",
+      "candidate_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "candidate_payload_sha256": "6c77f4d0d08a2d7754f25ab737cc1db525b6d634bbfd5567425def671a29d10a",
+      "payload_name": "lancedb.dll.zst",
+      "module_zip_h1": "h1:rKlnjSFzysU2LraDIBji2u1qepm2B9Hpt8h3shm6J8A=",
+      "module_gomod_h1": "h1:+0ZCBEhd9l/Vef2OvtWKf7OKCtPU4dCaG++f/inS1lw="
+    },
+    "windows-arm64": {
+      "archive": "lancedb-c-e90c28322e6fcc253d6ed55b60d9251359180699-windows-arm64.tar.gz",
+      "archive_sha256": "50ecaaf79df9ddd8636e458f82465682ea5dbda339173e35874063867fdcabf7",
+      "library": "lib/lancedb.dll",
+      "library_sha256": "66009a90beddb04b7dfb61c4061e206e268cac4195c53f1cac6aa43bfe419b52",
+      "candidate_artifact_go_sha256": "8ae357863f98bf32e1abcbd3c814847fb92f18594ab51ae712a93bbedbf869ab",
+      "candidate_go_mod_sha256": "dffd73ed4e8b2477c6bebb98a72d30e8794bb23613604e9689265a7289b94fb0",
+      "candidate_license_sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "candidate_payload_sha256": "b9946541635c28e9c06d476145017a09a95800489b1895e9b1bf86670173abd0",
+      "payload_name": "lancedb.dll.zst",
+      "module_zip_h1": "h1:kHLO9mOnq99cMK8K2p4xcqbplwzTErzR8rApZcOCPJI=",
+      "module_gomod_h1": "h1:861JhqAPcHck3mlPs/yDr5tu125DisHD1o7xr41TLJg="
+    }
+  },
+  "manifest_sha256": "f0a75191c4a480efddefc1b3988b7273de670c3ea7d50e17fae6012b696f13ef"
+}
