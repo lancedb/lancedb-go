@@ -6,14 +6,109 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Release version to restage at this ref (leave empty for ordinary CI)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
 
 env:
   CGO_ENABLED: "0"
   GOTOOLCHAIN: local
+  GOWORK: "off"
+  GOENV: "off"
 
 jobs:
+  stage:
+    name: Stage release inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      candidate: ${{ steps.stage.outputs.candidate }}
+      native: ${{ steps.stage.outputs.native }}
+      reuse: ${{ steps.reuse.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Identify release
+        id: release
+        env:
+          REQUESTED_VERSION: ${{ inputs.release }}
+        run: |
+          set -euo pipefail
+          source scripts/go-module-origin/release-inputs.sh
+          version=$(release_version HEAD)
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            if [[ -z $REQUESTED_VERSION ]]; then exit 0; fi
+            [[ $REQUESTED_VERSION == "$version" ]]
+          elif [[ $version == "$(release_version HEAD^1)" ]]; then
+            exit 0
+          fi
+          [[ $version =~ ^v[0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          git show HEAD^1:go.mod > "$RUNNER_TEMP/base.mod"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: steps.release.outputs.version != ''
+        with:
+          go-version: "1.21.13"
+          cache: false
+
+      - name: Reuse successful PR CI for the landed tree
+        if: github.event_name == 'push' && steps.release.outputs.version != ''
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if selection=$(python3 scripts/go-module-origin/select-release-artifacts.py \
+              "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" --pr-only); then
+            echo "Reusing CI run $(jq -r .run_id <<< "$selection") for the same tree"
+            echo reuse=true >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify pins and stage companion modules
+        if: steps.release.outputs.version != '' && steps.reuse.outputs.reuse != 'true'
+        id: stage
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          STAGING: ${{ runner.temp }}/release-stage
+        run: |
+          set -euo pipefail
+          if ! command -v zstd >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y zstd
+          fi
+          bash scripts/go-module-origin/stage-release.sh check "$RELEASE_VERSION" HEAD^1 "$STAGING"
+          echo "candidate=go-release-$(<"$STAGING/bundle/source-tree")-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          if [[ -f $STAGING/bundle/origin/manifest.json ]]; then
+            echo "native=$(jq -r .version "$STAGING/bundle/origin/manifest.json")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Retain the reviewed release stage
+        if: steps.stage.outputs.candidate != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.stage.outputs.candidate }}
+          path: ${{ runner.temp }}/release-stage/bundle
+          compression-level: 0
+          retention-days: 90
+          if-no-files-found: error
+
   test:
     name: Go ${{ matrix.target }}
+    needs: stage
+    if: needs.stage.outputs.reuse != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +132,22 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.21.13'
-          cache: true
+          cache: ${{ needs.stage.outputs.native == '' }}
+
+      - name: Download staged companions
+        if: needs.stage.outputs.native != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.stage.outputs.candidate }}
+          path: ${{ runner.temp }}/release-stage
+
+      - name: Configure staged Go proxy
+        if: needs.stage.outputs.native != ''
+        shell: bash
+        env:
+          STAGED_VERSION: ${{ needs.stage.outputs.native }}
+          TARGET: ${{ matrix.target }}
+        run: bash scripts/go-module-origin/use-staged-proxy.sh "$RUNNER_TEMP/release-stage" "$STAGED_VERSION" "$TARGET"
 
       - name: Configure native cache
         shell: bash
@@ -49,10 +159,6 @@ jobs:
           test -z "$(gofmt -l $(git ls-files '*.go'))"
           go vet ./...
 
-      - name: Loader and ABI layout tests
-        shell: bash
-        run: go test -count=1 ./pkg/internal/native
-
       - name: Cache native artifact
         uses: actions/cache@v4
         with:
@@ -62,14 +168,16 @@ jobs:
       - name: Install native artifact and run tests
         shell: bash
         run: |
-          go run ./pkg/cmd/lancedb-go-native
-          go test -count=1 ./...
+          set -euo pipefail
+          library=$(go run ./pkg/cmd/lancedb-go-native)
+          echo "LANCEDB_TEST_LIBRARY=$library" >> "$GITHUB_ENV"
+          go test -mod=readonly -count=1 ./...
 
       - name: Explicit override path
         shell: bash
         run: |
-          LIB="$(go run ./pkg/cmd/lancedb-go-native)"
-          LANCEDB_C_LIBRARY_PATH="$LIB" go test ./pkg/tests -run 'TestTableName|TestMultiBatchIPCConcatenation|TestSQLDialectColumnVersusLiteral' -count=1
+          LANCEDB_C_LIBRARY_PATH="$LANCEDB_TEST_LIBRARY" go test -mod=readonly ./pkg/tests \
+            -run 'TestTableName|TestMultiBatchIPCConcatenation|TestSQLDialectColumnVersusLiteral' -count=1
 
       # The examples module imports the SDK as an external module at the exact
       # checkout, so this also proves the public import path and native runtime.
@@ -78,7 +186,7 @@ jobs:
         run: |
           cd examples
           go run -mod=readonly ./basic_crud
-          go test -mod=readonly -count=1 -run 'TestTableName|TestMultiBatchIPCConcatenation|TestSQLDialectColumnVersusLiteral' github.com/lancedb/lancedb-go/pkg/tests
+          go build -mod=readonly ./...
 
       - name: Build all packages without cgo
         shell: bash
@@ -86,6 +194,8 @@ jobs:
 
   integration:
     name: Authenticated S3 and AWS profiles
+    needs: stage
+    if: needs.stage.outputs.reuse != 'true'
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
@@ -95,7 +205,21 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.21.13'
-          cache: true
+          cache: ${{ needs.stage.outputs.native == '' }}
+
+      - name: Download staged companions
+        if: needs.stage.outputs.native != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.stage.outputs.candidate }}
+          path: ${{ runner.temp }}/release-stage
+
+      - name: Configure staged Go proxy
+        if: needs.stage.outputs.native != ''
+        shell: bash
+        env:
+          STAGED_VERSION: ${{ needs.stage.outputs.native }}
+        run: bash scripts/go-module-origin/use-staged-proxy.sh "$RUNNER_TEMP/release-stage" "$STAGED_VERSION" linux-amd64
 
       - name: Configure native cache
         shell: bash

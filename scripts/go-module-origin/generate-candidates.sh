@@ -18,7 +18,6 @@
 #   DOWNLOADS_DIR   archive download cache (default: $WORK_DIR/downloads)
 #   ORIGIN_DIR      origin staging output (default: $WORK_DIR/origin)
 #   IDENTITY_OUT    recorded candidate identity (default: $WORK_DIR/candidate-identity.json)
-#   RUN_ID          candidate workflow run id recorded in the identity
 #   GO              Go command (default: go)
 set -euo pipefail
 
@@ -33,7 +32,6 @@ Environment:
   DOWNLOADS_DIR   archive download cache (default: $WORK_DIR/downloads)
   ORIGIN_DIR      origin staging output (default: $WORK_DIR/origin)
   IDENTITY_OUT    recorded candidate identity (default: $WORK_DIR/candidate-identity.json)
-  RUN_ID          candidate workflow run id recorded in the identity
   GO              Go command (default: go)
 EOF
 }
@@ -148,11 +146,8 @@ echo "origin: $origin_dir"
     -source-release "$source_release" > "$work/origin-result.json"
 )
 
-record_args=(--identity "$identity" --candidates "$candidates" --origin "$origin_dir" --out "$identity_out")
-if [[ -n ${RUN_ID:-} ]]; then
-  record_args+=(--run-id "$RUN_ID")
-fi
-python3 "$repo_root/scripts/go-module-origin/record-candidate-identity.py" "${record_args[@]}"
+python3 "$repo_root/scripts/go-module-origin/record-candidate-identity.py" \
+  --identity "$identity" --candidates "$candidates" --origin "$origin_dir" --out "$identity_out"
 
 echo "origin manifest: $origin_dir/manifest.json"
 cat "$work/origin-result.json"

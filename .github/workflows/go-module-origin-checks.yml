@@ -9,8 +9,9 @@ on:
       - "scripts/verify-origin-public.sh"
       - "scripts/test-go-module-origin.sh"
       - "scripts/test-publish-go-module-origin.sh"
+      - "scripts/release.sh"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/go-module-origin-checks.yml"
-      - ".github/workflows/generate-go-module-origin-candidates.yml"
       - ".github/workflows/publish-go-module-origin.yml"
   workflow_dispatch:
 
@@ -70,7 +71,12 @@ jobs:
           bash -n scripts/verify-origin-public.sh
           bash -n scripts/test-go-module-origin.sh
           bash -n scripts/test-publish-go-module-origin.sh
+          bash -n scripts/release.sh
           bash -n scripts/go-module-origin/generate-candidates.sh
+          bash -n scripts/go-module-origin/release-inputs.sh
+          bash -n scripts/go-module-origin/stage-release.sh
+          bash -n scripts/go-module-origin/use-staged-proxy.sh
+          python3 scripts/go-module-origin/release-selection-fixture-test.py
           bash -n scripts/go-module-origin/origin-fixture-test.sh
           bash -n scripts/go-module-origin/deadline-fixture-test.sh
           bash -n scripts/go-module-origin/signed-path-fixture-test.sh

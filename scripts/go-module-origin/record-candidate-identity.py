@@ -3,12 +3,10 @@
 
 The release identity file pins the upstream lancedb-c tag, commit and archive
 checksums. This command adds the generated candidate-module hashes, the module
-zip/go.mod h1 values and the origin manifest SHA-256. Copy the result into
-``scripts/go-module-origin/<version>.identity.json`` after a reviewed candidate
-run. It never publishes anything.
+zip/go.mod h1 values and the origin manifest SHA-256 for the release PR.
 
 Usage:
-  record-candidate-identity.py --identity IN --candidates DIR --origin DIR --out OUT [--run-id ID]
+  record-candidate-identity.py --identity IN --candidates DIR --origin DIR --out OUT
 """
 
 from __future__ import annotations
@@ -49,7 +47,6 @@ def main() -> int:
     parser.add_argument("--candidates", required=True)
     parser.add_argument("--origin", required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--run-id", default=None)
     args = parser.parse_args()
 
     identity = json.loads(pathlib.Path(args.identity).read_text(encoding="utf-8"))
@@ -98,8 +95,6 @@ def main() -> int:
         )
 
     identity["manifest_sha256"] = sha256_file(manifest_path)
-    if args.run_id:
-        identity["candidate_run_id"] = args.run_id
 
     out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)

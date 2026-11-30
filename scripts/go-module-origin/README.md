@@ -61,8 +61,7 @@ bytes:
 - `header_sha256`, `license_sha256`;
 - `manifest_sha256` and, per target, the archive name/checksum, the exact
   library path/checksum, the candidate `artifact.go`/`go.mod`/`LICENSE`/payload
-  checksums, the module zip and go.mod h1 values, and `candidate_run_id` when
-  recorded from a hosted candidate workflow run.
+  checksums, and the module zip and go.mod h1 values.
 
 `fetch-release.py` refuses an archive whose published `.sha256` or internal
 `SHA256SUMS` disagrees with the identity; it also requires the tag to peel to
@@ -97,19 +96,14 @@ The check runs the real Go module protocol over a file proxy and a local HTTP
 discovery server, compares the decompressed payloads with the recorded library
 hashes and requires `go 1.21.0` in every generated `go.mod`.
 
-## Candidate workflow
+## Release CI
 
-`.github/workflows/generate-go-module-origin-candidates.yml` is
-`workflow_dispatch` only and needs no credentials. It regenerates the
-candidates from the public archives and uploads the candidate modules, the
-origin staging tree and the recorded identity as review evidence.
-
-First run for a new release (before the identity file has candidate hashes):
-dispatch with `verify=false`, copy the uploaded `candidate-identity.json` into
-`scripts/go-module-origin/<version>.identity.json`, review and merge it, then
-rerun with `verify=true`. The publish job repeats the same regeneration and
-requires the manifest SHA-256 to equal the committed identity, so the recorded
-candidate bytes are validated before any publication.
+The regular CI workflow stages new companions when the PR adds a release
+version to the changelog. It verifies the committed candidate hashes, origin
+manifest and Go sums. The ordinary build and test jobs consume those bytes
+through a local file proxy. The checksum-database exclusion covers only the
+five staged module paths. Both module graphs must match the committed sums.
+The stage is retained by Git tree for promotion after squash merge.
 
 ## Publisher
 
@@ -123,39 +117,32 @@ scripts/publish-go-module-origin.sh \
 
 The publisher validates every manifest key, path, size and SHA-256 before any
 network request. Immutable `.info`, `.mod`, `.zip` and discovery objects use
-create-only `If-None-Match: *`; a conflict aborts without overwrite. `@v/list`
-is merged with existing versions and updated with `If-Match` using the exact
+create-only `If-None-Match: *`. A retry verifies any existing bytes, and a
+mismatch aborts the release. The publisher merges existing versions into
+`@v/list` and updates it with `If-Match` using the exact
 quoted ETag returned by R2, with bounded retries. There is no unquoted ETag or
 overwrite fallback. `--dry-run` performs the full preflight without writes.
 
-## Publish workflow and first publication
+## Protected promotion
 
-`.github/workflows/publish-go-module-origin.yml` is manual `workflow_dispatch`
-only, and live writes are limited to `refs/heads/main`: the publish job
-re-fetches `origin/main` and requires the checked-out commit to equal it and to
-track the reviewed identity file before any credential is used. The staging job
-downloads the exact public release archives, regenerates the origin tree with
-no credentials, verifies the candidate identity and manifest SHA-256, checks
-the protocol tree locally, and preflights the publisher. The protected
-`publish` job uses the `go-module-origin` GitHub Environment (secrets
-`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`; vars `R2_BUCKET`,
-`R2_S3_ENDPOINT`) and maps those credentials only on the publish and lock-probe
-steps; the staging job, PR CI and the public-verification step never see them.
-All privileged-job actions are pinned to the audited lance-go refs.
+`scripts/release.sh` dispatches the publish workflow on `main`. The workflow
+locates the release PR for the signed squash commit and selects the retained
+artifact from successful CI in this repository. The artifact names the
+exact Git tree. If a newer base changed the landing, CI on the signed
+landing provides the candidate for that tree.
 
-First publication sequence:
+Before publication the job checks the current main commit, the GitHub
+artifact digest, the tested tree and the manifest SHA-256 from the committed
+identity. The `go-module-origin` GitHub Environment supplies
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and
+`R2_S3_ENDPOINT` only to the publish and lock-probe steps. PR CI and public
+verification use no R2 credentials.
 
-1. Confirm the five indefinite version-prefix Bucket Locks are active
-   (`modules/go.lancedb.io/lancedb-go/artifacts/<target>/@v/v` for all five
-   targets). The central thread owns this confirmation.
-2. Merge the reviewed identity and workflow; dispatch
-   `generate-go-module-origin-candidates.yml` on `main` with `verify=true` and
-   confirm the recorded identity and manifest hash.
-3. Dispatch `publish-go-module-origin.yml` on `main` with `publish=true`.
-   The lock probe always runs; there is no input that can disable it.
-4. The workflow publishes `.info`/`.mod`/`.zip` first, then merges `@v/list`,
-   then writes discovery; the lock probe and the public proxy/sumdb verification
-   follow. A failed probe fails the publication run.
+The five indefinite R2 Bucket Locks cover
+`modules/go.lancedb.io/lancedb-go/artifacts/<target>/@v/v`. The publisher creates
+`.info`, `.mod` and `.zip` first, merges `@v/list`, then writes discovery.
+The live lock probe and public verification must pass before the root tag.
+[Release authorization and retry](../../RELEASING.md#publish-the-reviewed-release)
 
 ### Lock probe
 
