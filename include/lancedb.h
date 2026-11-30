@@ -25,8 +25,8 @@
  */
 #define LANCEDB_VERSION_MAJOR 0
 #define LANCEDB_VERSION_MINOR 1
-#define LANCEDB_VERSION_PATCH 0
-#define LANCEDB_VERSION_STRING "0.1.0-preview.5"
+#define LANCEDB_VERSION_PATCH 1
+#define LANCEDB_VERSION_STRING "0.1.1-preview.1"
 #define LANCEDB_VERSION LANCEDB_VERSION_STRING
 
 /** @} */
@@ -2223,6 +2223,7 @@ void lancedb_registry_free(LanceDBObjectStoreRegistry* registry);
  * @param scheme - URL scheme to register the provider for (e.g., "s3")
  * @param provider - pointer to LanceDBObjectStoreProvider. Ownership is transferred
  *                   to the registry; do not free the provider after this call.
+ * @param error_message - optional pointer to receive detailed error message (NULL to ignore)
  *
  * @return 0 on success, -1 on failure
  *
@@ -2776,12 +2777,14 @@ void lancedb_free_blob_files(LanceDBBlobFile** files, size_t count);
  * source version, commit microseconds, column and row reference are validated,
  * and the caller's table checkout is not changed. Remote tables require a
  * server with blob-file support (0.5.0 or newer) and send the source URI,
- * branch, version, commit microseconds and row reference to the authenticated
- * byte-range endpoint; the server performs the source check, so a mismatch can
- * surface at open or on a later read. An External descriptor with a zero stored
- * size can issue an object metadata/HEAD request during open, so access or
- * response errors can fail before a handle is returned. As with
- * lancedb_table_fetch_blob_files(), no BlobFile retention lease is acquired:
+ * branch, version, commit microseconds and row reference to the server for
+ * validation. A mismatch can surface at open or on a later read. When the
+ * server advertises direct Blob V2 reads, eligible reads can use short-lived
+ * URLs and require access to the object-store endpoint. An External descriptor
+ * with a zero stored size can issue an object metadata/HEAD request during
+ * open, so access or response errors can fail before a handle is returned.
+ *
+ * As with lancedb_table_fetch_blob_files(), no BlobFile retention lease is acquired:
  * dataset cleanup or external object changes can make later reads fail. On
  * success the returned handle owns its SDK BlobFile and stays usable after this
  * table and the Arrow input are released; free it with
@@ -3950,8 +3953,8 @@ LanceDBVectorQuery* lancedb_vector_query_new(
  * On a multivector column, `limit` selects table rows in total and each row's
  * `_distance` includes the contribution of every input vector.
  *
- * The pinned SDK beta.30 cannot merge a hybrid query whose vector leg returns
- * batch results with `query_index` and whose full-text leg returns matches:
+ * The SDK cannot merge a hybrid query whose vector leg returns batch results
+ * with `query_index` and whose full-text leg returns matches:
  * the SDK's RRF merge combines the batch `query_index` column with the
  * full-text schema and returns an Arrow schema error. This includes multiple
  * vectors on a fixed-size-list float column and the per-vector UInt8/Hamming
@@ -5225,7 +5228,7 @@ LanceDBError lancedb_vector_query_where_filter(
  * error. Execute the query instead.
  *
  * If the vector leg returns batch results with `query_index` and the full-text
- * leg returns matches, the pinned SDK beta.30 RRF merge fails with an Arrow
+ * leg returns matches, the SDK's RRF merge fails with an Arrow
  * schema error. See lancedb_vector_query_new_typed() for the vector types and
  * routing that produce `query_index`.
  *
@@ -5263,7 +5266,7 @@ LanceDBError lancedb_vector_query_full_text_search(
  * lancedb_fts_query_new_boolean() and lancedb_fts_query_new_boost().
  *
  * If the vector leg returns batch results with `query_index` and the full-text
- * leg returns matches, the pinned SDK beta.30 RRF merge fails with an Arrow
+ * leg returns matches, the SDK's RRF merge fails with an Arrow
  * schema error. See lancedb_vector_query_new_typed() for the vector types and
  * routing that produce `query_index`.
  *

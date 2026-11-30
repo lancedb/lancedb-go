@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.1-preview.1
+
+### Changed
+
+- Bundle [lancedb-c v0.1.1-preview.1](https://github.com/lancedb/lancedb-c/releases/tag/v0.1.1-preview.1),
+  built from LanceDB Rust SDK `0.42.1` and Lance `15.0.0` on crates.io. The five
+  native companion modules use `v0.1.1-preview.1`. If you set
+  `LANCEDB_C_LIBRARY_PATH`, point it at a C `0.1.1-preview.1` library.
+
+Try the preview with `go get github.com/lancedb/lancedb-go@v0.2.1-preview.1`.
+The [companion module identity](https://github.com/lancedb/lancedb-go/blob/v0.2.1-preview.1/scripts/go-module-origin/v0.1.1-preview.1.identity.json)
+records the official C archive and library hashes and the Go module sums.
+
 ## v0.2.0
 
 ### Upgrading from v0.1.2
