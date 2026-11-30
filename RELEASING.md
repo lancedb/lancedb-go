@@ -24,7 +24,7 @@ release's tag, native mapping, sizes or hashes.
 ## Release units
 
 ```text
-root module          github.com/lancedb/lancedb-go          tag vX.Y.Z-preview.N
+root module          github.com/lancedb/lancedb-go          tag vX.Y.Z or vX.Y.Z-preview.N
 linux/amd64 module   go.lancedb.io/lancedb-go/artifacts/linux-amd64    <artifact-version>
 linux/arm64 module   go.lancedb.io/lancedb-go/artifacts/linux-arm64    <artifact-version>
 darwin/arm64 module  go.lancedb.io/lancedb-go/artifacts/darwin-arm64   <artifact-version>
@@ -247,21 +247,29 @@ current, the module graph declares Go 1.21, and `go mod tidy` is clean.
 ## 6. Cut the root tag
 
 ```bash
-VERSION=vX.Y.Z-preview.N  # the tag being released
-git tag "$VERSION"
+VERSION=vX.Y.Z  # use the exact stable or preview tag
+RELEASE_COMMIT='<verified-main-sha>'
+git fetch --no-tags origin main
+test "$(git rev-parse origin/main)" = "$RELEASE_COMMIT"
+git tag -s "$VERSION" "$RELEASE_COMMIT" -m "Release $VERSION"
+git verify-tag "$VERSION"
 git push origin "refs/tags/$VERSION"
 ```
 
-Post-migration preview releases are owned by the maintenance loop. Stable
-releases remain with Xuanwo. Do not cut the tag while native alignment or
-public resolution is unresolved, and do not modify user-facing install
-documentation before the release it describes exists.
+Use the reviewed `main` commit after the native and public module checks
+pass. The maintenance loop owns preview releases. Stable releases require
+Xuanwo's authorization. Publish the signed tag as a GitHub Release with its
+release notes. Use `--verify-tag --latest` for a stable release and
+`--verify-tag --prerelease` for a preview. Until publication, keep
+user-facing installation instructions independent of the pending version.
 
 ## 7. Verify the published root module
 
 After the tag is pushed:
 
-1. confirm the tag resolves through the public Go module proxy;
+1. confirm the exact tag resolves through the public Go module proxy and
+   checksum database. For a stable release, confirm GitHub Latest and the
+   public Go proxy's `@latest` both resolve to that release;
 2. build and run a clean external module against the tagged version without a
    local `replace`;
 3. confirm the pushed tag started the `Offline consumers` lanes for all five
@@ -296,7 +304,6 @@ public consumer:  exact root/artifact versions and offline runtime result
 
 ## 9. Rollback
 
-Tags and published artifact versions are append-only. If a published preview
-is wrong, cut a new preview that pins corrected behavior or a newer
-`lancedb-c` artifact. Do not move or delete the old tag, and do not overwrite a
-published artifact module.
+Tags and published artifact versions are append-only. Publish a new version
+with the fix and pin the corrected `lancedb-c` artifact if the native bytes
+change.

@@ -69,7 +69,7 @@ run on older Linux hosts instead of reporting a load failure as a product bug.
 Run on the matching native host from the repository checkout:
 
 ```sh
-ROOT_VERSION=vX.Y.Z-preview.N \
+ROOT_VERSION=vX.Y.Z \
 TARGET_GOOS=linux TARGET_GOARCH=amd64 \
 EXPECTED_UNAME=x86_64 LIBRARY_NAME=liblancedb.so \
 EVIDENCE_DIR=/tmp/offline-consumer-evidence \

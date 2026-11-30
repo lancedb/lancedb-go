@@ -1,8 +1,8 @@
 # Go API guide
 
-This guide covers the pure-Go preview line of the LanceDB Go SDK. It documents
-the exported surface in `pkg/lancedb` and `pkg/contracts`, then shows complete
-programs for the operations the SDK supports. Every program in this file is
+This guide covers the pure-Go LanceDB Go SDK. It documents the exported
+surface in `pkg/lancedb` and `pkg/contracts`, then shows complete programs
+for the operations the SDK supports. Every program in this file is
 self-contained, compiles with `CGO_ENABLED=0` on Go 1.21, and was run against
 the published native payload. The maintained programs live in
 [`examples/`](../examples/); the tests that pin the contracts are linked
@@ -15,7 +15,7 @@ notes; this guide stays version-independent.
 
 ## Topics
 
-- Setup: [Preview constraints](#preview-constraints),
+- Setup: [Runtime requirements](#runtime-requirements),
   [Running the examples](#running-the-examples),
   [Compatibility model](#compatibility-model)
 - Data: [Connections and schemas](#connections-and-schemas),
@@ -30,7 +30,7 @@ notes; this guide stays version-independent.
   [Errors and context](#errors-and-context),
   [Exported surface](#exported-surface)
 
-## Preview constraints
+## Runtime requirements
 
 - **Pure Go runtime.** The SDK calls the published `lancedb-c` shared library
   through `purego`. There is no Rust toolchain, no C compiler and no cgo in the
@@ -43,10 +43,9 @@ notes; this guide stays version-independent.
   supported.
 - **Linux runtime.** The published Linux libraries require glibc 2.35 or
   newer. A 2.34 loader fails with `version 'GLIBC_2.35' not found`.
-- **Preview versioning.** `@latest` still resolves the stable `v0.1.2` line,
-  which predates the pure-Go preview and has no native payload or
-  `lancedb-go-native` helper. Select the preview from the
-  [releases page](https://github.com/lancedb/lancedb-go/releases) explicitly.
+- **Version selection.** `@latest` selects the highest stable release when one
+  is available. To reproduce a build, pin a tag whose release notes describe
+  module-backed native loading. [Releases](https://github.com/lancedb/lancedb-go/releases)
 - **Module-backed native loader.** The native library for the build target is
   a compiled-in companion module
   (`go.lancedb.io/lancedb-go/artifacts/<target>`). The first `Connect`
@@ -67,13 +66,13 @@ notes; this guide stays version-independent.
 ## Running the examples
 
 Each program below is a complete `package main`. To run one, put it in its own
-directory and add the SDK at the preview version you use:
+directory and add a release with module-backed native loading.
 
 ```bash
 mkdir lancedb-example && cd lancedb-example
 go mod init example.com/lancedb-example
-PREVIEW=vX.Y.Z-preview.N   # replace with the preview tag from the releases page
-go get github.com/lancedb/lancedb-go@$PREVIEW
+VERSION=vX.Y.Z   # replace with the tag from the releases page
+go get github.com/lancedb/lancedb-go@$VERSION
 go run .
 ```
 
@@ -119,9 +118,8 @@ if qv2, ok := table.(contracts.ITableQueryV2); ok {
 }
 ```
 
-Every concrete table implements all companion interfaces in the preview line;
-the assertion still keeps callers compatible with an older or external
-implementation.
+Every concrete table implements all of these companion interfaces. The type
+assertion keeps callers compatible with older or external implementations.
 
 ## Connections and schemas
 
@@ -1473,8 +1471,8 @@ Maintained coverage:
 
 ## SQL dialect
 
-The preview adopts the LanceDB SDK SQL dialect. This is a semantic change from
-v0.1.2, not an error the SDK can detect:
+The pure-Go binding uses the LanceDB SDK SQL dialect. When upgrading from
+v0.1.2, an `Update` or `Delete` can succeed while affecting different rows.
 
 | Predicate | Meaning |
 | --- | --- |
