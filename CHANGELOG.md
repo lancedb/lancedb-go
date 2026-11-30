@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.2.0
+
+### Upgrading from v0.1.2
+
+An existing `Update` or `Delete` can succeed while affecting different rows.
+Single quotes delimit strings (`status = 'active'`) and double quotes delimit
+column names (`status = "active"`). Review stored and generated SQL predicates,
+including query filters, before upgrading. [Migration guide](MIGRATION.md)
+
+### Changed
+
+- Ship the first stable release of the pure-Go SDK with Go 1.21, Arrow Go v17,
+  `CGO_ENABLED=0`, and the published v0.1.2 Go API.
+- Pin `lancedb-c v0.1.0` at `e90c28322e6fcc253d6ed55b60d9251359180699`. It
+  bundles LanceDB Rust SDK `0.42.0` and Lance `15.0.0` from crates.io.
+- Use the five immutable native companion modules at `v0.1.0` for offline
+  loading. Set `LANCEDB_C_LIBRARY_PATH` to override the embedded payload with
+  an explicit C `0.1.0` library.
+
+The archive and library SHA-256 values, compressed payload hashes, and Go
+module sums are recorded in the [module identity](scripts/go-module-origin/v0.1.0.identity.json).
+
 ## v0.2.0-preview.3
 
 ### Changed

@@ -8,11 +8,11 @@ require (
 	github.com/klauspost/compress v1.17.9
 	github.com/minio/minio-go/v7 v7.0.74
 	github.com/stretchr/testify v1.9.0
-	go.lancedb.io/lancedb-go/artifacts/darwin-arm64 v0.1.0-preview.5
-	go.lancedb.io/lancedb-go/artifacts/linux-amd64 v0.1.0-preview.5
-	go.lancedb.io/lancedb-go/artifacts/linux-arm64 v0.1.0-preview.5
-	go.lancedb.io/lancedb-go/artifacts/windows-amd64 v0.1.0-preview.5
-	go.lancedb.io/lancedb-go/artifacts/windows-arm64 v0.1.0-preview.5
+	go.lancedb.io/lancedb-go/artifacts/darwin-arm64 v0.1.0
+	go.lancedb.io/lancedb-go/artifacts/linux-amd64 v0.1.0
+	go.lancedb.io/lancedb-go/artifacts/linux-arm64 v0.1.0
+	go.lancedb.io/lancedb-go/artifacts/windows-amd64 v0.1.0
+	go.lancedb.io/lancedb-go/artifacts/windows-arm64 v0.1.0
 	golang.org/x/sys v0.21.0
 )
 

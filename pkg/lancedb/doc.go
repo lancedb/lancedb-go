@@ -20,17 +20,12 @@ through compiled-in companion modules and is never downloaded at runtime.
 
 # Installing
 
-Preview releases are published on the releases page
-(https://github.com/lancedb/lancedb-go/releases). Choose a preview from that
-page whose release notes specify module-backed offline native loading, then use
-that same tag in both commands below (replacing vX.Y.Z-preview.N):
+Choose a release whose notes describe module-backed native loading
+(https://github.com/lancedb/lancedb-go/releases). Use the same tag in both
+commands below. @latest selects the highest stable release when one is available.
 
-	go get github.com/lancedb/lancedb-go@vX.Y.Z-preview.N
+	go get github.com/lancedb/lancedb-go@vX.Y.Z
 
-@latest selects the highest release version when the module has one; only a
-module with no release version falls back to a prerelease or a pseudo-version.
-The stable v0.1.2 release predates the pure-Go preview and does not contain the
-native payload or the lancedb-go-native helper, so name a preview explicitly.
 The root module requires one companion artifact module per target
 (go.lancedb.io/lancedb-go/artifacts/<goos>-<goarch>); build-tagged selectors
 link exactly the module for the target being built.
@@ -38,7 +33,7 @@ link exactly the module for the target being built.
 To pre-seed the native cache, for example in an offline image or CI, run the
 helper from the same tag:
 
-	go run github.com/lancedb/lancedb-go/pkg/cmd/lancedb-go-native@vX.Y.Z-preview.N
+	go run github.com/lancedb/lancedb-go/pkg/cmd/lancedb-go-native@vX.Y.Z
 
 # Native Library Loading
 

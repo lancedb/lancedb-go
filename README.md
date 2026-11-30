@@ -12,21 +12,13 @@ Rust toolchain, no C compiler and no `CGO_ENABLED=1` build.
 
 ## Install
 
-Preview releases are published on the
-[releases page](https://github.com/lancedb/lancedb-go/releases). Choose a
-preview from that page whose release notes specify module-backed offline native
-loading, then use that same tag in both commands below (replacing
-`vX.Y.Z-preview.N`):
+Choose a release whose notes describe module-backed native loading. Use that
+tag in both commands below. `@latest` selects the highest stable release when
+one is available. [Releases](https://github.com/lancedb/lancedb-go/releases)
 
 ```bash
-go get github.com/lancedb/lancedb-go@vX.Y.Z-preview.N
+go get github.com/lancedb/lancedb-go@vX.Y.Z
 ```
-
-`@latest` selects the highest release version when the module has one; only a
-module with no release version falls back to a prerelease or a pseudo-version.
-The stable `v0.1.2` release predates the pure-Go preview and does not contain
-the native payload or the `lancedb-go-native` helper, so name a preview
-explicitly.
 
 The native library for the running target is delivered as a compiled-in
 companion module (`go.lancedb.io/lancedb-go/artifacts/<target>`) that the root
@@ -39,7 +31,7 @@ To pre-seed the cache (for example in an offline image or CI), run the helper
 from the same tag:
 
 ```bash
-go run github.com/lancedb/lancedb-go/pkg/cmd/lancedb-go-native@vX.Y.Z-preview.N
+go run github.com/lancedb/lancedb-go/pkg/cmd/lancedb-go-native@vX.Y.Z
 ```
 
 Discovery can be controlled explicitly:
