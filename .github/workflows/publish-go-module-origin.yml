@@ -27,7 +27,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  ORIGIN_IDENTITY: scripts/go-module-origin/v0.1.0-preview.5.identity.json
+  ORIGIN_IDENTITY: scripts/go-module-origin/v0.1.0.identity.json
 
 jobs:
   stage:

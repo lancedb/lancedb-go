@@ -38,10 +38,12 @@ printf 'fixture\n' > "$release_repo/README.md"
 git -C "$release_repo" add README.md
 git -C "$release_repo" -c commit.gpgsign=false commit -q -m "fixture release"
 commit=$(git -C "$release_repo" rev-parse HEAD)
-git -C "$release_repo" tag -a v0.1.0-preview.5 -m "fixture release"
-tag_object=$(git -C "$release_repo" rev-parse refs/tags/v0.1.0-preview.5)
+# Reserve a fixture version so these archives cannot collide with published
+# module checksums in the root go.sum.
+fixture_tag=v0.0.0-origin-fixture
+git -C "$release_repo" tag -a "$fixture_tag" -m "fixture release"
 
-python3 - "$release_files" "$commit" <<'PY'
+python3 - "$release_files" "$commit" "$fixture_tag" <<'PY'
 import hashlib
 import json
 import pathlib
@@ -50,8 +52,8 @@ import tarfile
 
 release_dir = pathlib.Path(sys.argv[1])
 commit = sys.argv[2]
-version = "0.1.0-preview.5"
-tag = f"v{version}"
+tag = sys.argv[3]
+version = tag.removeprefix("v")
 
 def sha256_file(path):
     digest = hashlib.sha256()
