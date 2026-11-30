@@ -7,7 +7,7 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-origin=${ORIGIN_DIR:?ORIGIN_DIR must point at the generated origin tree}
+origin=$(cd "${ORIGIN_DIR:?ORIGIN_DIR must point at the generated origin tree}" && pwd -P)
 manifest="$origin/manifest.json"
 identity=${IDENTITY:-}
 GO=${GO:-go}
@@ -42,8 +42,12 @@ if identity_path:
     assert identity["version"] == manifest["version"], (identity["version"], manifest["version"])
     assert identity["source_commit"] == manifest["source_commit"], (identity["source_commit"], manifest["source_commit"])
     assert identity["source_release"] == manifest["source_release"], (identity["source_release"], manifest["source_release"])
-    for target in identity["targets"]:
-        assert target in {obj["target"] for obj in objects}, target
+    for obj in objects:
+        expected = identity["targets"][obj["target"]]
+        if obj["key"].endswith(".zip"):
+            assert obj["zip_h1"] == expected["module_zip_h1"], obj["module"]
+        if obj["key"].endswith(".mod"):
+            assert obj["gomod_h1"] == expected["module_gomod_h1"], obj["module"]
 print("manifest and identity: ok")
 PY
 
@@ -67,12 +71,15 @@ for obj in manifest["objects"]:
 PY
 
 cache="$work/file-modcache"
+export GOENV=off GOWORK=off GOTOOLCHAIN=local GOSUMDB=sum.golang.org
+unset GOPRIVATE GONOPROXY GOINSECURE GOFLAGS
+GONOSUMDB=$(cut -f2 "$work/modules.tsv" | paste -sd, -)
+export GONOSUMDB
 while IFS=$'\t' read -r target module version zip_h1 gomod_h1 key; do
   [[ -n $target ]] || continue
   json="$work/file-$target.json"
-  GOPROXY="file://$origin/modules" GOSUMDB=off GOMODCACHE="$cache" GOCACHE="$work/gocache" \
-    GOFLAGS=-mod=mod GOWORK=off GOTOOLCHAIN=local \
-    "$GO" mod download -json "$module@$version" > "$json"
+  (cd "$work" && GOPROXY="file://$origin/modules" GOMODCACHE="$cache" GOCACHE="$work/gocache" \
+    "$GO" mod download -json "$module@$version") > "$json"
   python3 - "$json" "$zip_h1" "$gomod_h1" "$module" <<'PY'
 import json
 import sys
@@ -127,9 +134,8 @@ first_module=$(cut -f2 "$work/modules.tsv" | head -1)
 first_version=$(cut -f3 "$work/modules.tsv" | head -1)
 curl -fsS "http://127.0.0.1:18888/modules/$first_module/@v/list" | grep -Fx "$first_version" >/dev/null
 http_cache="$work/http-modcache"
-GOPROXY="http://127.0.0.1:18888/modules" GOSUMDB=off GOMODCACHE="$http_cache" GOCACHE="$work/http-gocache" \
-  GOFLAGS=-mod=mod GOWORK=off GOTOOLCHAIN=local \
-  "$GO" mod download -json "$first_module@$first_version" > "$work/http.json"
+(cd "$work" && GOPROXY="http://127.0.0.1:18888/modules" GOMODCACHE="$http_cache" GOCACHE="$work/http-gocache" \
+  "$GO" mod download -json "$first_module@$first_version") > "$work/http.json"
 python3 - "$work/http.json" <<'PY'
 import json
 import sys

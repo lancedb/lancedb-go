@@ -62,14 +62,14 @@ is separate because Go cannot overload `Execute` by argument or return type.
 ## Native artifact changes
 
 `pkg/internal/native/manifest.go` pins the `lancedb-c` release tag and runtime
-version, and the root `go.mod` requires the five per-target companion modules
-at their published artifact version. When updating the pin, verify that the
-published modules resolve through the public proxy and checksum database, that
-each artifact's `UpstreamCommit` matches the pinned `ReleaseCommit`, and that the built
-binary for every supported target links exactly its own artifact module. The
-release sequence and identity rules are in [RELEASING.md](RELEASING.md) and
-[scripts/go-module-origin/README.md](scripts/go-module-origin/README.md);
-payloads and companion-module tags never enter this repository.
+version, and the root `go.mod` requires five per-target companion modules at
+one artifact version. For a native update, stage the new companion modules
+from the official C release and test the committed pins and sums in one
+release PR. Each artifact's `UpstreamCommit` must match the pinned
+`ReleaseCommit`. The release sequence and identity rules are in
+[RELEASING.md](RELEASING.md) and
+[scripts/go-module-origin/README.md](scripts/go-module-origin/README.md).
+Keep payloads and companion-module tags out of Git.
 
 ## Pull requests
 
