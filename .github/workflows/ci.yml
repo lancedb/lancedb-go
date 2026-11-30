@@ -54,7 +54,7 @@ jobs:
           elif [[ $version == "$(release_version HEAD^1)" ]]; then
             exit 0
           fi
-          [[ $version =~ ^v[0-9]+.[0-9]+.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          [[ $version =~ ^v[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$ ]]
           git show HEAD^1:go.mod > "$RUNNER_TEMP/base.mod"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -71,8 +71,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          source scripts/go-module-origin/release-inputs.sh
+          mode=$(companion_mode go.mod "$RUNNER_TEMP/base.mod")
           if selection=$(python3 scripts/go-module-origin/select-release-artifacts.py \
-              "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" --pr-only); then
+              "$GITHUB_SHA" "$(git rev-parse 'HEAD^{tree}')" --mode "$mode" --pr-only); then
             echo "Reusing CI run $(jq -r .run_id <<< "$selection") for the same tree"
             echo reuse=true >> "$GITHUB_OUTPUT"
           fi
@@ -90,10 +92,12 @@ jobs:
             sudo apt-get install -y zstd
           fi
           bash scripts/go-module-origin/stage-release.sh check "$RELEASE_VERSION" HEAD^1 "$STAGING"
-          echo "candidate=go-release-$(<"$STAGING/bundle/source-tree")-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          mode=public
           if [[ -f $STAGING/bundle/origin/manifest.json ]]; then
+            mode=staged
             echo "native=$(jq -r .version "$STAGING/bundle/origin/manifest.json")" >> "$GITHUB_OUTPUT"
           fi
+          echo "candidate=go-release-$(<"$STAGING/bundle/source-tree")-$mode-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
       - name: Retain the reviewed release stage
         if: steps.stage.outputs.candidate != ''

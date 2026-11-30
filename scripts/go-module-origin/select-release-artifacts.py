@@ -17,8 +17,8 @@ def github(path, paginate=False):
     return json.loads(subprocess.check_output(["gh", "api", *options, f"repos/{repo}/{path}"]))
 
 
-def matching_artifact(artifacts, tree, run_attempt):
-    prefix = re.compile(rf"go-release-{re.escape(tree)}-([1-9][0-9]*)")
+def matching_artifact(artifacts, tree, mode, run_attempt):
+    prefix = re.compile(rf"go-release-{re.escape(tree)}-{re.escape(mode)}-([1-9][0-9]*)")
     matches = {}
     for artifact in artifacts:
         name = prefix.fullmatch(artifact["name"])
@@ -33,7 +33,7 @@ def matching_artifact(artifacts, tree, run_attempt):
     return None
 
 
-def select(source, tree, pr_only):
+def select(source, tree, mode, pr_only):
     repo_id = int(os.environ["GITHUB_REPOSITORY_ID"])
     commit = github(f"commits/{source}")
     if not commit["commit"]["verification"]["verified"] or commit["commit"]["tree"]["sha"] != tree:
@@ -68,7 +68,7 @@ def select(source, tree, pr_only):
                     continue
                 artifact_pages = github(f"actions/runs/{run['id']}/artifacts?per_page=100", paginate=True)
                 artifacts = [artifact for page in artifact_pages for artifact in page["artifacts"]]
-                artifact_id = matching_artifact(artifacts, tree, run["run_attempt"])
+                artifact_id = matching_artifact(artifacts, tree, mode, run["run_attempt"])
                 if artifact_id:
                     return {"run_id": run["id"], "artifact_id": artifact_id}
     raise ValueError("no retained successful CI artifacts for the reviewed tree")
@@ -78,10 +78,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", help="signed merge commit")
     parser.add_argument("tree", help="Git tree of the signed merge commit")
+    parser.add_argument("--mode", choices=("public", "staged"), required=True)
     parser.add_argument("--pr-only", action="store_true", help="look for CI reuse from the PR")
     args = parser.parse_args()
     try:
-        selected = select(args.source, args.tree, args.pr_only)
+        selected = select(args.source, args.tree, args.mode, args.pr_only)
     except (ValueError, subprocess.CalledProcessError) as error:
         sys.exit(f"select release artifacts: {error}")
     print(json.dumps(selected))

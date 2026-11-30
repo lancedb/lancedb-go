@@ -29,9 +29,9 @@ def run(run_id, event="pull_request", **overrides):
     }
 
 
-def artifact(artifact_id, tree=TREE, attempt=1, expired=False):
+def artifact(artifact_id, tree=TREE, mode="staged", attempt=1, expired=False):
     return {
-        "id": artifact_id, "name": f"go-release-{tree}-{attempt}",
+        "id": artifact_id, "name": f"go-release-{tree}-{mode}-{attempt}",
         "expired": expired, "digest": "sha256:" + "0" * 64,
     }
 
@@ -77,7 +77,16 @@ class ReleaseSelectionTests(unittest.TestCase):
             run(5),
         ]
         self.artifacts[5] = [artifact(50, tree="d" * 40), artifact(51), artifact(52, attempt=2, expired=True)]
-        self.assertEqual(selection.select(SOURCE, TREE, True), {"run_id": 5, "artifact_id": 51})
+        self.assertEqual(selection.select(SOURCE, TREE, "staged", True), {"run_id": 5, "artifact_id": 51})
+
+    def test_same_tree_from_staging_does_not_prove_public_resolution(self):
+        self.runs["pull_request"] = [run(5)]
+        self.artifacts[5] = [artifact(51)]
+        self.runs["push"] = [run(6, "push")]
+        self.artifacts[6] = [artifact(61, mode="public")]
+        with self.assertRaisesRegex(ValueError, "no retained successful CI artifacts"):
+            selection.select(SOURCE, TREE, "public", True)
+        self.assertEqual(selection.select(SOURCE, TREE, "public", False), {"run_id": 6, "artifact_id": 61})
 
     def test_expired_pr_stage_can_be_restaged_on_signed_main(self):
         self.runs["pull_request"] = [run(5)]
@@ -85,17 +94,17 @@ class ReleaseSelectionTests(unittest.TestCase):
         self.runs["workflow_dispatch"] = [run(6, "workflow_dispatch", head_branch="unmerged"), run(7, "workflow_dispatch")]
         self.artifacts[7] = [artifact(71, attempt=2)]
         with self.assertRaisesRegex(ValueError, "no retained successful CI artifacts"):
-            selection.select(SOURCE, TREE, True)
-        self.assertEqual(selection.select(SOURCE, TREE, False), {"run_id": 7, "artifact_id": 71})
+            selection.select(SOURCE, TREE, "staged", True)
+        self.assertEqual(selection.select(SOURCE, TREE, "staged", False), {"run_id": 7, "artifact_id": 71})
 
     def test_unsigned_or_unassociated_source_is_rejected(self):
         self.commit["commit"]["verification"]["verified"] = False
         with self.assertRaisesRegex(ValueError, "verified commit"):
-            selection.select(SOURCE, TREE, False)
+            selection.select(SOURCE, TREE, "staged", False)
         self.commit["commit"]["verification"]["verified"] = True
         self.pr["merge_commit_sha"] = PR_HEAD
         with self.assertRaisesRegex(ValueError, "merged release PR"):
-            selection.select(SOURCE, TREE, False)
+            selection.select(SOURCE, TREE, "staged", False)
 
 
 if __name__ == "__main__":

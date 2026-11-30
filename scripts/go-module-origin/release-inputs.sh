@@ -19,6 +19,17 @@ artifact_version() {
       then $pins[0].Version else error("expected five companion modules at one version") end'
 }
 
+companion_mode() {
+  local current_version base_version
+  current_version=$(artifact_version "$1") || return
+  base_version=$(artifact_version "$2") || return
+  if [[ $current_version == "$base_version" ]]; then
+    echo public
+  else
+    echo staged
+  fi
+}
+
 staged_go_env() {
   local python proxy_url
   python=$(command -v python3 || command -v python)

@@ -128,8 +128,9 @@ overwrite fallback. `--dry-run` performs the full preflight without writes.
 `scripts/release.sh` dispatches the publish workflow on `main`. The workflow
 locates the release PR for the signed squash commit and selects the retained
 artifact from successful CI in this repository. The artifact names the
-exact Git tree. If a newer base changed the landing, CI on the signed
-landing provides the candidate for that tree.
+exact Git tree and whether CI used staged or public companions. CI on the
+signed landing provides the candidate when the PR evidence covers different
+inputs.
 
 Before publication the job checks the current main commit, the GitHub
 artifact digest, the tested tree and the manifest SHA-256 from the committed

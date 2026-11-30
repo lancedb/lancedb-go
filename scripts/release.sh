@@ -23,7 +23,6 @@ require_main() {
   }
 }
 
-require_main
 git diff --quiet HEAD --
 [[ $(release_version HEAD) == "$version" && $(release_version HEAD^1) != "$version" ]] || {
   echo "The main checkout must contain the newly merged release entry for $version." >&2
@@ -40,6 +39,7 @@ run_id=$(gh api --paginate --slurp "$workflow/runs?head_sha=$source_commit&event
     and (.status != "completed" or .conclusion == "success"))]
     | sort_by(.conclusion != "success") | first | .id // empty')
 if [[ -z $run_id ]]; then
+  require_main
   run_id=$(jq -nc --arg sha "$source_commit" \
     '{ref:"main", return_run_details:true, inputs:{source:$sha, publish:"true"}}' |
     gh api --method POST "$workflow/dispatches" --input - | jq -er .workflow_run_id)
@@ -50,9 +50,15 @@ gh api "repos/$repo/actions/runs/$run_id" | jq -e --arg sha "$source_commit" '
   .head_sha == $sha and .head_branch == "main" and .conclusion == "success"
   and .display_title == ("Publish Go origin from " + $sha)' >/dev/null
 
+# Once the origin operation has succeeded for this source, an unrelated
+# fast-forward of main does not invalidate the signed release.
+git fetch --no-tags origin refs/heads/main
+git merge-base --is-ancestor "$source_commit" FETCH_HEAD || {
+  echo "The reviewed release commit $source_commit is no longer in main." >&2
+  exit 1
+}
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
-require_main
 tag_ref="refs/tags/$version"
 if git ls-remote --exit-code --refs origin "$tag_ref" > "$work/remote-tag"; then
   git fetch --no-tags origin "$tag_ref"

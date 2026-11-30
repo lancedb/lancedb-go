@@ -45,8 +45,9 @@ companions. Bundled loading, the optional explicit path and the examples run
 through the ordinary test jobs.
 
 After independent review and successful CI, squash-merge the release PR using
-the reviewed head. An identical main tree can reuse the successful PR runs.
-A different landed tree runs the same CI against the landed inputs.
+the reviewed head. Main reuses successful PR CI when the landed tree and the
+use of staged or public companions match. CI runs against the landed inputs
+when either changes.
 
 ## Publish the reviewed release
 
@@ -71,9 +72,10 @@ CI retains the candidate for 90 days. If it expires before publication,
 dispatch the existing `CI` workflow on the reviewed `main` commit with the
 same `release` version. CI verifies the committed identity and sums before
 restaging it. Re-run `scripts/release.sh` with the same version after a failure.
-The command reuses a successful origin operation and resumes at the signed tag
-or exact public resolution. An interrupted origin write retries the same bytes
-with create-only requests and compares any objects already present.
+The command reuses a successful origin operation and resumes from that
+reviewed commit as long as it remains in main, even if main has advanced.
+An interrupted origin write retries the same bytes with create-only requests
+and compares any objects already present.
 
 Published tags and companion versions are append-only. Release a new version
 for a correction.

@@ -59,14 +59,14 @@ jobs:
           test "$RELEASE_SOURCE" = "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
           source scripts/go-module-origin/release-inputs.sh
           test "$(release_version HEAD)" != "$(release_version HEAD^1)"
-          tree=$(git rev-parse 'HEAD^{tree}')
-          selection=$(python3 scripts/go-module-origin/select-release-artifacts.py "$RELEASE_SOURCE" "$tree")
-          jq -r '"run=\(.run_id)\nartifact=\(.artifact_id)"' <<< "$selection" >> "$GITHUB_OUTPUT"
-          echo "Reviewed source $RELEASE_SOURCE, tree $tree, CI selection $selection"
           git show HEAD^1:go.mod > "$RUNNER_TEMP/base.mod"
-          native=$(artifact_version go.mod)
-          if [[ $native != "$(artifact_version "$RUNNER_TEMP/base.mod")" ]]; then
-            echo "native=$native" >> "$GITHUB_OUTPUT"
+          tree=$(git rev-parse 'HEAD^{tree}')
+          mode=$(companion_mode go.mod "$RUNNER_TEMP/base.mod")
+          selection=$(python3 scripts/go-module-origin/select-release-artifacts.py "$RELEASE_SOURCE" "$tree" --mode "$mode")
+          jq -r '"run=\(.run_id)\nartifact=\(.artifact_id)"' <<< "$selection" >> "$GITHUB_OUTPUT"
+          echo "Reviewed source $RELEASE_SOURCE, tree $tree, companion mode $mode, CI selection $selection"
+          if [[ $mode == staged ]]; then
+            echo "native=$(artifact_version go.mod)" >> "$GITHUB_OUTPUT"
           fi
 
   publish:
