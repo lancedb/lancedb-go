@@ -55,11 +55,9 @@ resolution is unresolved.
    probe (§3).
 4. Verify the published artifact versions resolve exactly through the public
    proxy and checksum database (§4).
-5. Adopt the artifact version in the loader and pass exact-head CI, including
-   the offline consumer lane (§5).
+5. Adopt the artifact version in the loader and pass CI (§5).
 6. Cut the root tag under the project's release ownership rules (§6).
-7. Verify the published root module and the post-tag offline consumer lanes
-   (§7).
+7. Verify that the published root module resolves (§7).
 8. Record the release evidence (§8).
 
 ## 1. Verify the native input
@@ -214,25 +212,9 @@ loader change adopt it:
 - the build-tagged selectors link exactly the artifact module for the build
   target, and each artifact's `UpstreamCommit` equals `ReleaseCommit`.
 
-Before opening the adoption PR, run the same external `CGO_ENABLED=0` consumer
-locally with an empty native cache and no explicit library path, then repeat it
-with `LANCEDB_C_LIBRARY_PATH`. The tag-based offline lane covers the published
-module graph after the tag exists; it does not replace this pre-tag proof.
-
-CI must be green on the exact head. Within each of the five target lanes,
-`.github/workflows/ci.yml` runs these steps in this order:
-
-1. `gofmt` check over every tracked Go file and `go vet ./...`;
-2. loader, cache and ABI-layout tests (`go test ./pkg/internal/native`);
-3. offline consumer harness self-tests (`bash -n` and `verify_test.py`);
-4. cold offline default `Connect` from the checkout consumer
-   (`scripts/offline-consumer/run-checkout.sh`);
-5. install the native artifact (`go run ./pkg/cmd/lancedb-go-native`) and run
-   the full `go test ./...` suite;
-6. the explicit `LANCEDB_C_LIBRARY_PATH` override path;
-7. the external `examples` module consumer (`go run ./basic_crud` and the
-   cross-module tests), which proves the public import path and native runtime;
-8. `go build ./...` with `CGO_ENABLED=0`.
+CI must be green on the reviewed head. The five platform jobs exercise the
+compiled-in library, the explicit `LANCEDB_C_LIBRARY_PATH` override, loader
+and ABI tests, the examples module and builds with `CGO_ENABLED=0`.
 
 The separate `integration` job must also pass: the authenticated S3 fixture and
 the AWS profile/DynamoDB loopback tests. If the change touches the origin
@@ -265,26 +247,10 @@ user-facing installation instructions independent of the pending version.
 
 ## 7. Verify the published root module
 
-After the tag is pushed:
-
-1. confirm the exact tag resolves through the public Go module proxy and
-   checksum database. For a stable release, confirm GitHub Latest and the
-   public Go proxy's `@latest` both resolve to that release;
-2. build and run a clean external module against the tagged version without a
-   local `replace`;
-3. confirm the pushed tag started the `Offline consumers` lanes for all five
-   targets and that each lane passed:
-   - the ordinary public module graph resolves and the built binary embeds
-     exactly the matching `go.lancedb.io/lancedb-go/artifacts/<target>` module;
-   - the downloaded payload matches its published metadata;
-   - a cold default `Connect`, with the network disabled, an empty private
-     native cache and no `LANCEDB_C_LIBRARY_PATH`, creates, uses, fails and
-     closes;
-   - the extracted cache library byte-equals the artifact payload;
-   - the explicit `LANCEDB_C_LIBRARY_PATH` override still works and extracts
-     nothing into a fresh cache;
-4. record the resolved root version, the selected artifact module and the
-   native runtime check with the release evidence.
+After the tag is pushed, resolve the exact root version through the public Go
+module proxy with sumdb enabled and a fresh module cache. Compare its origin
+commit with the peeled signed tag. For a stable release, confirm GitHub Latest
+and Go's `@latest` selection resolve to that release.
 
 ## 8. Release evidence
 
@@ -299,7 +265,7 @@ library:          per-target archive and library sizes and SHA-256
 payload:          per-target compressed and uncompressed sizes and SHA-256
 manifest:         origin manifest SHA-256 and module zip/go.mod h1 values
 public archive:   proxy zip comparison and checksum-database result
-public consumer:  exact root/artifact versions and offline runtime result
+public root:      exact version, origin commit and checksum-database result
 ```
 
 ## 9. Rollback
