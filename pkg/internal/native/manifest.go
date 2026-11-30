@@ -18,12 +18,12 @@ import (
 const (
 	// ReleaseTag is the lancedb-c release the companion payloads were built
 	// from.
-	ReleaseTag = "v0.1.0"
+	ReleaseTag = "v0.1.1-preview.1"
 	// ReleaseCommit is the peeled lancedb-c commit for ReleaseTag. Companion
 	// payloads record it as UpstreamCommit and the loader requires a match.
-	ReleaseCommit = "e90c28322e6fcc253d6ed55b60d9251359180699"
+	ReleaseCommit = "8550d632076b82a34513f5403dac07c74b703851"
 	// ReleaseVersion is the runtime version required of the loaded library.
-	ReleaseVersion = "0.1.0"
+	ReleaseVersion = "0.1.1-preview.1"
 	// ArtifactModulePrefix is the import prefix of the per-target companion
 	// modules.
 	ArtifactModulePrefix = "go.lancedb.io/lancedb-go/artifacts"
