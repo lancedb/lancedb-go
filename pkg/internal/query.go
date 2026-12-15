@@ -443,7 +443,7 @@ func (t *Table) executeQueryIPC(ctx context.Context, state *queryState) ([]byte,
 		}
 	}
 	if len(state.filters) > 0 {
-		filter := strings.Join(state.filters, " AND ")
+		filter := joinFilters(state.filters)
 		if filter != "" {
 			if vectorQuery {
 				if err := apply(api.VectorQueryWhereFilter(query, filter, &errorMessage), errorMessage, "set query filter"); err != nil {
@@ -554,4 +554,18 @@ func distanceTypeToNative(distance contracts.DistanceType) (int32, error) {
 	default:
 		return 0, fmt.Errorf("unknown DistanceType: %d", distance)
 	}
+}
+
+// joinFilters ANDs chained predicates. A lone filter is passed through
+// unchanged; with two or more, each is parenthesized so an OR inside one
+// predicate cannot bind across the AND.
+func joinFilters(filters []string) string {
+	if len(filters) == 1 {
+		return filters[0]
+	}
+	parts := make([]string, len(filters))
+	for i, f := range filters {
+		parts[i] = "(" + f + ")"
+	}
+	return strings.Join(parts, " AND ")
 }
