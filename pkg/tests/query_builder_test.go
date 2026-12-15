@@ -235,7 +235,7 @@ func TestQueryBuilderExecute(t *testing.T) {
 				return table.QueryV2().Filter("id = 1 OR id = 2").Filter("id = 2")
 			},
 			"or second": func() contracts.IQueryBuilderV2 {
-				return table.QueryV2().Filter("id = 2").Filter("id = 1 OR id = 2")
+				return table.QueryV2().Filter("id = 2").Filter("id = 2 OR id = 1")
 			},
 		} {
 			record, err := build().Execute(context.Background())
