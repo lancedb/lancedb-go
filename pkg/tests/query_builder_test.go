@@ -229,6 +229,26 @@ func TestQueryBuilderExecute(t *testing.T) {
 		}
 	})
 
+	t.Run("Execute with OR filter chained with another filter", func(t *testing.T) {
+		for name, build := range map[string]func() contracts.IQueryBuilderV2{
+			"or first": func() contracts.IQueryBuilderV2 {
+				return table.QueryV2().Filter("id = 1 OR id = 2").Filter("id = 2")
+			},
+			"or second": func() contracts.IQueryBuilderV2 {
+				return table.QueryV2().Filter("id = 2").Filter("id = 1 OR id = 2")
+			},
+		} {
+			record, err := build().Execute(context.Background())
+			require.NoError(t, err, name)
+			require.NotNil(t, record, name)
+			assert.Equal(t, int64(1), record.NumRows(), name)
+			idIdx := record.Schema().FieldIndices("id")
+			require.Len(t, idIdx, 1, name)
+			assert.Equal(t, int32(2), record.Column(idIdx[0]).(*array.Int32).Value(0), name)
+			record.Release()
+		}
+	})
+
 	t.Run("Execute with limit", func(t *testing.T) {
 		record, err := table.QueryV2().Limit(2).Execute(context.Background())
 		require.NoError(t, err)
