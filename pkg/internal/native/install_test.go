@@ -478,6 +478,101 @@ func TestInstallWarmLibraryWorksOffline(t *testing.T) {
 	}
 }
 
+func TestInstallWarmLibrarySucceedsWithoutWritableCache(t *testing.T) {
+	library := []byte("verified pre-seeded runtime bytes")
+	target := fakeTarget("test-warm-readonly")
+	bundle := testBundle(t, target, library)
+	// A pre-seeded entry must not consult the payload either.
+	bundle.CompressedSHA256 = strings.Repeat("0", 64)
+	useBundle(t, bundle)
+	t.Setenv(EnvCacheDir, t.TempDir())
+	path := writeWarmLibrary(t, target, library)
+	// Block creation of the cache lock, as a read-only cache mount would:
+	// opening ".lock" for writing fails when it is a directory.
+	if err := os.Mkdir(filepath.Join(filepath.Dir(path), ".lock"), 0o700); err != nil {
+		t.Fatalf("block cache lock: %v", err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat warm library: %v", err)
+	}
+
+	got, err := install(target)
+	if err != nil {
+		t.Fatalf("warm install on unwritable cache: %v", err)
+	}
+	if got != path {
+		t.Fatalf("warm install path = %q, want %q", got, path)
+	}
+	after, err := os.Stat(got)
+	if err != nil {
+		t.Fatalf("stat after install: %v", err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("warm install replaced the verified library")
+	}
+	bytesAfter, err := os.ReadFile(got)
+	if err != nil {
+		t.Fatalf("read after install: %v", err)
+	}
+	if !bytes.Equal(bytesAfter, library) {
+		t.Fatalf("warm library bytes changed: %q", bytesAfter)
+	}
+}
+
+func TestInstallWarmLibraryRejectsSymlinkOnUnwritableCache(t *testing.T) {
+	library := []byte("verified symlink target bytes")
+	target := fakeTarget("test-warm-symlink")
+	bundle := testBundle(t, target, library)
+	useBundle(t, bundle)
+	t.Setenv(EnvCacheDir, t.TempDir())
+	path := writeWarmLibrary(t, target, library)
+
+	realTarget := filepath.Join(t.TempDir(), "real-lib")
+	if err := os.WriteFile(realTarget, library, 0o500); err != nil {
+		t.Fatalf("write symlink target: %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("remove warm library: %v", err)
+	}
+	if err := os.Symlink(realTarget, path); err != nil {
+		t.Skipf("symlink unsupported in test environment: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(filepath.Dir(path), ".lock"), 0o700); err != nil {
+		t.Fatalf("block cache lock: %v", err)
+	}
+
+	if _, err := install(target); err == nil {
+		t.Fatal("warm install accepted symlinked library on unwritable cache")
+	}
+}
+
+func TestCanReuseReadOnlyCacheRejectsInsecureDir(t *testing.T) {
+	if isWindows() {
+		t.Skip("POSIX directory permissions are not enforced on Windows")
+	}
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name string
+		mode os.FileMode
+		want bool
+	}{
+		{name: "0700", mode: 0o700, want: true},
+		{name: "0755", mode: 0o755, want: true},
+		{name: "0775", mode: 0o775, want: false},
+		{name: "0777", mode: 0o777, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := os.Chmod(dir, tc.mode); err != nil {
+				t.Fatalf("chmod %o: %v", tc.mode, err)
+			}
+			if got := canReuseReadOnlyCache(dir, os.ErrPermission); got != tc.want {
+				t.Fatalf("canReuseReadOnlyCache(%o) = %v, want %v", tc.mode, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestInstallWarmConcurrentDoesNotReplace(t *testing.T) {
 	library := []byte("concurrent warm runtime bytes")
 	target := fakeTarget("test-warm-concurrent")
