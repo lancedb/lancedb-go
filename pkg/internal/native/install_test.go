@@ -608,7 +608,7 @@ func TestCanReuseReadOnlyCacheRejectsInsecureDir(t *testing.T) {
 			if err := os.Chmod(dir, tc.mode); err != nil {
 				t.Fatalf("chmod %o: %v", tc.mode, err)
 			}
-			if got := canReuseReadOnlyCache(path, os.ErrPermission); got != tc.want {
+			if got := canReuseReadOnlyCache(path); got != tc.want {
 				t.Fatalf("canReuseReadOnlyCache(%o) = %v, want %v", tc.mode, got, tc.want)
 			}
 		})

@@ -6,7 +6,6 @@
 package native
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -15,12 +14,10 @@ import (
 // canReuseReadOnlyCache reports whether the library at path is safe to load
 // after verification without holding the cache lock. The loader opens path
 // again after the digest check, so no other user may be able to change it in
-// between: the filesystem must be read-only (EROFS), or both the library and
-// its directory must pass onlyTrustedWriters.
-func canReuseReadOnlyCache(path string, cause error) bool {
-	if errors.Is(cause, syscall.EROFS) {
-		return true
-	}
+// between: both the library and its directory must pass onlyTrustedWriters.
+// That includes a read-only mount, since the same files can be writable
+// through another mount.
+func canReuseReadOnlyCache(path string) bool {
 	return onlyTrustedWriters(filepath.Dir(path)) && onlyTrustedWriters(path)
 }
 
