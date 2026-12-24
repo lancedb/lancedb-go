@@ -125,6 +125,59 @@ func TestCreateIndexWithParams_IvfPq_FullTuning(t *testing.T) {
 	require.True(t, found, "expected an index named emb_ivfpq; got %v", indexes)
 }
 
+// TestCreateIndex_Auto_PicksTypeFromColumn — Auto without tuning builds a
+// BTree on scalar columns and IVF_PQ on vector columns.
+func TestCreateIndex_Auto_PicksTypeFromColumn(t *testing.T) {
+	cases := []struct {
+		column, wantType string
+	}{
+		{"id", "BTree"},
+		{"text", "BTree"},
+		{"embedding", "IvfPq"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.column, func(t *testing.T) {
+			table, cleanup := setupIndexBuilderTable(t)
+			defer cleanup()
+
+			require.NoError(t, table.CreateIndex(context.Background(), []string{tc.column}, contracts.IndexTypeAuto))
+
+			indexes, err := table.GetAllIndexes(context.Background())
+			require.NoError(t, err)
+			require.Len(t, indexes, 1)
+			require.Equal(t, []string{tc.column}, indexes[0].Columns)
+			require.Equal(t, tc.wantType, indexes[0].IndexType)
+		})
+	}
+}
+
+// TestCreateIndexWithParams_Auto_KeepsVectorTuning — the native Auto index
+// ignores tuning options, so Auto with any of them set must still build the
+// requested IVF_PQ index.
+func TestCreateIndexWithParams_Auto_KeepsVectorTuning(t *testing.T) {
+	table, cleanup := setupIndexBuilderTable(t)
+	defer cleanup()
+
+	err := table.CreateIndexWithParams(
+		context.Background(),
+		[]string{"embedding"},
+		contracts.IndexTypeAuto,
+		contracts.IndexParams{
+			NumPartitions: u32Ptr(4),
+			DistanceType:  distanceTypePtr(contracts.DistanceTypeCosine),
+		},
+		&contracts.CreateIndexOptions{Name: "emb_auto"},
+	)
+	require.NoError(t, err)
+
+	stats, err := table.IndexStats(context.Background(), "emb_auto")
+	require.NoError(t, err)
+	require.NotNil(t, stats)
+	require.Equal(t, "IvfPq", stats.IndexType)
+	require.NotNil(t, stats.DistanceType)
+	require.Equal(t, "cosine", *stats.DistanceType)
+}
+
 // TestCreateIndexWithParams_HnswPq_TuningKnobs — IVF_HNSW_PQ with m /
 // ef_construction / num_sub_vectors set. Smoke-tests the HNSW tuning
 // parameters reach the FFI.
