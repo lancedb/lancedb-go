@@ -498,6 +498,12 @@ func TestInstallWarmLibrarySucceedsWithoutWritableCache(t *testing.T) {
 	}
 
 	got, err := install(target)
+	if isWindows() {
+		if err == nil {
+			t.Fatal("warm install reused a cache whose writers cannot be checked")
+		}
+		return
+	}
 	if err != nil {
 		t.Fatalf("warm install on unwritable cache: %v", err)
 	}
@@ -547,11 +553,47 @@ func TestInstallWarmLibraryRejectsSymlinkOnUnwritableCache(t *testing.T) {
 	}
 }
 
+func TestInstallWarmLibraryRejectsLibraryWritableByOthers(t *testing.T) {
+	if isWindows() {
+		t.Skip("POSIX file permissions are not enforced on Windows")
+	}
+	library := []byte("verified but replaceable runtime bytes")
+	target := fakeTarget("test-warm-writable-library")
+	useBundle(t, testBundle(t, target, library))
+	t.Setenv(EnvCacheDir, t.TempDir())
+	path := writeWarmLibrary(t, target, library)
+	if err := os.Mkdir(filepath.Join(filepath.Dir(path), ".lock"), 0o700); err != nil {
+		t.Fatalf("block cache lock: %v", err)
+	}
+	for _, tc := range []struct {
+		mode os.FileMode
+		want bool
+	}{
+		{mode: 0o500, want: true},
+		{mode: 0o755, want: true},
+		{mode: 0o775, want: false},
+		{mode: 0o757, want: false},
+	} {
+		t.Run(fmt.Sprintf("%04o", tc.mode), func(t *testing.T) {
+			if err := os.Chmod(path, tc.mode); err != nil {
+				t.Fatalf("chmod %o: %v", tc.mode, err)
+			}
+			if _, err := install(target); (err == nil) != tc.want {
+				t.Fatalf("install with library mode %o: err = %v, want reuse %v", tc.mode, err, tc.want)
+			}
+		})
+	}
+}
+
 func TestCanReuseReadOnlyCacheRejectsInsecureDir(t *testing.T) {
 	if isWindows() {
 		t.Skip("POSIX directory permissions are not enforced on Windows")
 	}
 	dir := t.TempDir()
+	path := filepath.Join(dir, "library")
+	if err := os.WriteFile(path, nil, 0o500); err != nil {
+		t.Fatalf("write library: %v", err)
+	}
 	for _, tc := range []struct {
 		name string
 		mode os.FileMode
@@ -566,7 +608,7 @@ func TestCanReuseReadOnlyCacheRejectsInsecureDir(t *testing.T) {
 			if err := os.Chmod(dir, tc.mode); err != nil {
 				t.Fatalf("chmod %o: %v", tc.mode, err)
 			}
-			if got := canReuseReadOnlyCache(dir, os.ErrPermission); got != tc.want {
+			if got := canReuseReadOnlyCache(path, os.ErrPermission); got != tc.want {
 				t.Fatalf("canReuseReadOnlyCache(%o) = %v, want %v", tc.mode, got, tc.want)
 			}
 		})

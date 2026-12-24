@@ -5,9 +5,8 @@
 
 package native
 
-import "os"
-
-func canReuseReadOnlyCache(dir string, _ error) bool {
-	info, err := os.Lstat(dir)
-	return err == nil && info.IsDir()
+// canReuseReadOnlyCache always reports false: mode bits do not describe who
+// can write to a file here, so the original cache error is returned instead.
+func canReuseReadOnlyCache(string, error) bool {
+	return false
 }

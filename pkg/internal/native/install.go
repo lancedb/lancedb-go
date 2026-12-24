@@ -36,20 +36,20 @@ func install(target Target) (string, error) {
 	}
 	libPath := filepath.Join(dir, target.LibraryName)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		if canReuseReadOnlyCache(dir, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+		if canReuseReadOnlyCache(libPath, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
 			return libPath, nil
 		}
 		return "", fmt.Errorf("create native cache %s: %w", dir, err)
 	}
 	if err := os.Chmod(dir, 0o700); err != nil && !isWindows() {
-		if canReuseReadOnlyCache(dir, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+		if canReuseReadOnlyCache(libPath, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
 			return libPath, nil
 		}
 		return "", fmt.Errorf("restrict native cache %s: %w", dir, err)
 	}
 	lock, err := openCacheLock(dir)
 	if err != nil {
-		if canReuseReadOnlyCache(dir, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+		if canReuseReadOnlyCache(libPath, err) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
 			return libPath, nil
 		}
 		return "", err
