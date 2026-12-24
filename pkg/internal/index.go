@@ -144,7 +144,7 @@ func (t *Table) createIndexWithStrings(columns []string, indexType contracts.Ind
 		defer runtime.KeepAlive(languageData)
 	}
 	var errorMessage *byte
-	code := api.TableCreateIndex(t.handle, columnPtrs, uintptr(len(columns)), indexTypeToNative(indexType), options, &errorMessage)
+	code := api.TableCreateIndex(t.handle, columnPtrs, uintptr(len(columns)), indexTypeToNative(indexType, options), options, &errorMessage)
 	return check(api, code, errorMessage, "failed to create index")
 }
 
@@ -369,7 +369,7 @@ func boolInt(value bool) int32 {
 	return 0
 }
 
-func indexTypeToNative(indexType contracts.IndexType) int32 {
+func indexTypeToNative(indexType contracts.IndexType, options *native.IndexOptions) int32 {
 	switch indexType {
 	case contracts.IndexTypeIvfPq:
 		return native.IndexIVFPQ
@@ -388,11 +388,24 @@ func indexTypeToNative(indexType contracts.IndexType) int32 {
 	case contracts.IndexTypeFts:
 		return native.IndexFTS
 	case contracts.IndexTypeAuto:
-		// v0.1.2 mapped Auto to the vector IVF-PQ path.
-		return native.IndexIVFPQ
+		// Native Auto picks IVF-PQ for vectors and BTree for scalars, but it
+		// ignores the tuning options, so requests that set any stay on IVF-PQ.
+		if hasIVFPQOptions(options) {
+			return native.IndexIVFPQ
+		}
+		return native.IndexAuto
 	default:
 		return native.IndexIVFPQ
 	}
+}
+
+// hasIVFPQOptions reports whether any option used by IVF-PQ is set. Unset
+// options are -1.
+func hasIVFPQOptions(options *native.IndexOptions) bool {
+	return options.NumPartitions >= 0 || options.SampleRate >= 0 ||
+		options.MaxIterations >= 0 || options.TargetPartitionSize >= 0 ||
+		options.NumSubVectors >= 0 || options.NumBits >= 0 ||
+		options.DistanceType >= 0
 }
 
 func indexTypeStringToGo(indexType string) string {
