@@ -34,19 +34,28 @@ func install(target Target) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	libPath := filepath.Join(dir, target.LibraryName)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
+		if canReuseReadOnlyCache(libPath) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+			return libPath, nil
+		}
 		return "", fmt.Errorf("create native cache %s: %w", dir, err)
 	}
 	if err := os.Chmod(dir, 0o700); err != nil && !isWindows() {
+		if canReuseReadOnlyCache(libPath) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+			return libPath, nil
+		}
 		return "", fmt.Errorf("restrict native cache %s: %w", dir, err)
 	}
 	lock, err := openCacheLock(dir)
 	if err != nil {
+		if canReuseReadOnlyCache(libPath) && verifiedCachedLibrary(libPath, bundle.UncompressedSHA256) {
+			return libPath, nil
+		}
 		return "", err
 	}
 	defer lock.Close()
 
-	libPath := filepath.Join(dir, target.LibraryName)
 	usable, err := prepareCachedLibrary(libPath, bundle.UncompressedSHA256)
 	if err != nil {
 		return "", err
@@ -120,6 +129,17 @@ func extractBundle(bundle *Bundle, dir, destination string) error {
 	}
 	published = true
 	return nil
+}
+
+// verifiedCachedLibrary reports whether path already holds a regular file
+// (not a symlink) with the expected digest. It only reads, so any failure is
+// reported as unverified and the caller returns the original cache error.
+func verifiedCachedLibrary(path, wantSHA256 string) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	return verifyFile(path, wantSHA256) == nil
 }
 
 // prepareCachedLibrary verifies an existing library and returns true when it
