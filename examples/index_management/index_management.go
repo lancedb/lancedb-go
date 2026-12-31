@@ -42,7 +42,7 @@ type IndexedDocument struct {
 	Status   string
 	Price    float64
 	Rating   int32
-	Tags     string
+	Tags     []string
 	Vector   []float32
 }
 
@@ -127,7 +127,7 @@ func createComprehensiveTable(conn IConnection, ctx context.Context) (ITable, *a
 		{Name: "status", Type: arrow.BinaryTypes.String, Nullable: false},                                              // Low-cardinality (Bitmap)
 		{Name: "price", Type: arrow.PrimitiveTypes.Float64, Nullable: false},                                           // Range queries (BTree)
 		{Name: "rating", Type: arrow.PrimitiveTypes.Int32, Nullable: false},                                            // Discrete values (BTree)
-		{Name: "tags", Type: arrow.BinaryTypes.String, Nullable: true},                                                 // Tag strings
+		{Name: "tags", Type: arrow.ListOf(arrow.BinaryTypes.String), Nullable: true},                                   // Tag list (LabelList)
 		{Name: "vector", Type: arrow.FixedSizeListOf(VectorDimensions, arrow.PrimitiveTypes.Float32), Nullable: false}, // Vector search
 	}
 
@@ -158,7 +158,7 @@ func insertIndexedData(table ITable, schema *arrow.Schema) error {
 	statuses := make([]string, len(documents))
 	prices := make([]float64, len(documents))
 	ratings := make([]int32, len(documents))
-	tags := make([]string, len(documents))
+	tags := make([][]string, len(documents))
 	allVectors := make([]float32, len(documents)*VectorDimensions)
 
 	for i, doc := range documents {
@@ -174,6 +174,7 @@ func insertIndexedData(table ITable, schema *arrow.Schema) error {
 	}
 
 	// Build Arrow arrays
+	tagsBuilder := array.NewListBuilder(pool, arrow.BinaryTypes.String)
 	builders := []interface{}{
 		array.NewInt32Builder(pool),   // id
 		array.NewStringBuilder(pool),  // title
@@ -182,7 +183,7 @@ func insertIndexedData(table ITable, schema *arrow.Schema) error {
 		array.NewStringBuilder(pool),  // status
 		array.NewFloat64Builder(pool), // price
 		array.NewInt32Builder(pool),   // rating
-		array.NewStringBuilder(pool),  // tags
+		tagsBuilder,                   // tags
 	}
 
 	// Append data
@@ -194,7 +195,11 @@ func insertIndexedData(table ITable, schema *arrow.Schema) error {
 	builders[5].(*array.Float64Builder).AppendValues(prices, nil)
 	builders[6].(*array.Int32Builder).AppendValues(ratings, nil)
 
-	builders[7].(*array.StringBuilder).AppendValues(tags, nil)
+	tagBuilder := tagsBuilder.ValueBuilder().(*array.StringBuilder)
+	for _, docTags := range tags {
+		tagsBuilder.Append(true)
+		tagBuilder.AppendValues(docTags, nil)
+	}
 
 	// Create arrays
 	arrays := make([]arrow.Array, 8)
@@ -205,6 +210,8 @@ func insertIndexedData(table ITable, schema *arrow.Schema) error {
 		case *array.StringBuilder:
 			arrays[i] = b.NewArray()
 		case *array.Float64Builder:
+			arrays[i] = b.NewArray()
+		case *array.ListBuilder:
 			arrays[i] = b.NewArray()
 		}
 		defer arrays[i].Release()
@@ -309,7 +316,7 @@ func generateContent(category, title string) string {
 		title, category)
 }
 
-func generateDocumentTags(category, status string) string {
+func generateDocumentTags(category, status string) []string {
 	baseTags := []string{category, status}
 	additionalTags := []string{"trending", "featured", "popular", "recommended", "premium"}
 
@@ -318,16 +325,7 @@ func generateDocumentTags(category, status string) string {
 		tag := additionalTags[rand.Intn(len(additionalTags))]
 		baseTags = append(baseTags, tag)
 	}
-
-	// Join tags with commas
-	result := ""
-	for i, tag := range baseTags {
-		if i > 0 {
-			result += ","
-		}
-		result += tag
-	}
-	return result
+	return baseTags
 }
 
 func generateDocumentEmbedding(title, content, category string) []float32 {
@@ -535,23 +533,37 @@ func demonstrateScalarIndexes(table ITable) error {
 	}
 	fmt.Printf("    📰 Published/Featured status: %v (%d results)\n", statusQueryTime, len(results))
 
-	// Note: LabelList indexes are not currently supported in the Go SDK
-	fmt.Println("\n  🏷️ Note: LabelList indexes for tag-based queries...")
-	fmt.Println("  📝 LabelList indexes are not yet supported in the Go SDK")
-	fmt.Println("      For tag queries, use string filters with LIKE patterns:")
+	// LabelList indexes for list columns
+	fmt.Println("\n  🏷️ Creating LabelList index for tag-based queries...")
+
+	err = table.CreateIndexWithName(context.Background(), []string{"tags"}, IndexTypeLabelList, "tags_label_list_idx")
+	if err != nil {
+		return fmt.Errorf("failed to create tags LabelList index: %w", err)
+	}
+	fmt.Println("  ✅ Tags LabelList index created")
+
+	fmt.Println("\n  🔍 Testing LabelList index performance on tag queries...")
 
 	start = time.Now()
-	results, err = table.SelectWithFilter(context.Background(), "tags LIKE '%trending%'")
+	results, err = table.SelectWithFilter(context.Background(), "array_has_any(tags, ['trending'])")
 	tagsQueryTime := time.Since(start)
 	if err != nil {
 		return fmt.Errorf("tags query failed: %w", err)
 	}
-	fmt.Printf("    🔥 Trending tags (string filter): %v (%d results)\n", tagsQueryTime, len(results))
+	fmt.Printf("    🔥 Trending tag: %v (%d results)\n", tagsQueryTime, len(results))
+
+	start = time.Now()
+	results, err = table.SelectWithFilter(context.Background(), "array_has_all(tags, ['popular', 'premium'])")
+	allTagsQueryTime := time.Since(start)
+	if err != nil {
+		return fmt.Errorf("all-tags query failed: %w", err)
+	}
+	fmt.Printf("    ⭐ Popular and premium tags: %v (%d results)\n", allTagsQueryTime, len(results))
 
 	fmt.Println("\n  📋 Scalar Index Recommendations:")
 	fmt.Println("    • BTree: Range queries, numerical data, ordered operations")
 	fmt.Println("    • Bitmap: Low-cardinality categorical data, multiple equality filters")
-	fmt.Println("    • Label List: Tag-based systems (not yet available in Go SDK - use string filters)")
+	fmt.Println("    • Label List: List columns such as tags, filtered with array_has_any / array_has_all")
 
 	return nil
 }
@@ -655,7 +667,7 @@ func performanceComparison(table ITable) error {
 		{"Category Filter", "category = 'Technology'"},
 		{"Rating Filter", "rating >= 4"},
 		{"Status Filter", "status = 'published'"},
-		{"Tag Search", "tags LIKE '%trending%'"},
+		{"Tag Search", "array_has_any(tags, ['trending'])"},
 	}
 
 	for _, query := range scalarQueries {
