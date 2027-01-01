@@ -940,6 +940,8 @@ func main() {
   field name; `Nullable` widens or narrows nullability subject to the backend's
   rules (the pinned backend allows widening, not tightening).
 - `DropColumns` takes the field names to remove.
+- All three reject embedded NUL bytes in names, paths and expressions before
+  the native call, because a C string would truncate them.
 - `Table.Schema(ctx)` returns the current Arrow schema; inspect the field
   names, types and nullability after a change.
 
@@ -1107,6 +1109,7 @@ func main() {
 - Tags are metadata, not dataset commits: `TagCreate`, `TagGetVersion`,
   `TagList`, `TagUpdate` and `TagDelete` work while a handle is pinned.
   `TagInfo` carries `Version`, `ManifestSize` and `Branch`.
+- Tag names with an embedded NUL byte are rejected before the native call.
 
 Maintained coverage: `pkg/tests/time_travel_test.go`.
 
@@ -1293,6 +1296,8 @@ func value(v *int64) int64 {
   slice takes one index snapshot and waits for those names. The native SDK may
   reject a budget above its documented limit.
 - `DropIndex(ctx, name)` and `PrewarmIndex(ctx, name)` operate by index name.
+- Index names, columns and FTS tokenizer and language strings reject embedded
+  NUL bytes before the native call.
 - `OptimizeWithAction` takes `OptimizeAction{Kind, Compaction, Prune}` and
   returns `OptimizeStats`. `OptimizeCompact` reports fragment and file
   add/remove counts; `OptimizePrune` reports removed bytes and old versions.

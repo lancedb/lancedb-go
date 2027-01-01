@@ -118,6 +118,18 @@ func (t *Table) createIndex(columns []string, indexType contracts.IndexType, opt
 }
 
 func (t *Table) createIndexWithStrings(columns []string, indexType contracts.IndexType, options *native.IndexOptions, name, baseTokenizer, language string) error {
+	if err := validateNoNULStrings("create_index: columns", columns); err != nil {
+		return err
+	}
+	if err := validateNoNUL("create_index: name", name); err != nil {
+		return err
+	}
+	if err := validateNoNUL("create_index: FtsBaseTokenizer", baseTokenizer); err != nil {
+		return err
+	}
+	if err := validateNoNUL("create_index: FtsLanguage", language); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -188,6 +200,9 @@ func (t *Table) GetAllIndexes(_ context.Context) ([]contracts.IndexInfo, error) 
 }
 
 func (t *Table) IndexStats(_ context.Context, indexName string) (*contracts.IndexStatistics, error) {
+	if err := validateNoNUL("index name", indexName); err != nil {
+		return nil, err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -224,6 +239,9 @@ func (t *Table) IndexStats(_ context.Context, indexName string) (*contracts.Inde
 }
 
 func (t *Table) DropIndex(_ context.Context, name string) error {
+	if err := validateNoNUL("index name", name); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -239,6 +257,9 @@ func (t *Table) DropIndex(_ context.Context, name string) error {
 }
 
 func (t *Table) PrewarmIndex(_ context.Context, name string) error {
+	if err := validateNoNUL("index name", name); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -255,6 +276,9 @@ func (t *Table) PrewarmIndex(_ context.Context, name string) error {
 
 func (t *Table) WaitForIndex(ctx context.Context, names []string, timeout time.Duration) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := validateNoNULStrings("wait_for_index: names", names); err != nil {
 		return err
 	}
 	t.mu.RLock()
