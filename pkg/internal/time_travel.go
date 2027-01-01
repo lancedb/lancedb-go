@@ -102,6 +102,9 @@ func (t *Table) CheckoutTag(_ context.Context, tag string) error {
 	if tag == "" {
 		return fmt.Errorf("tag name cannot be empty")
 	}
+	if err := validateNoNUL("tag name", tag); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -190,6 +193,9 @@ func (t *Table) TagGetVersion(_ context.Context, tag string) (uint64, error) {
 	if tag == "" {
 		return 0, fmt.Errorf("tag name cannot be empty")
 	}
+	if err := validateNoNUL("tag name", tag); err != nil {
+		return 0, err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -212,6 +218,9 @@ func (t *Table) TagCreate(_ context.Context, tag string, version uint64) error {
 	if tag == "" {
 		return fmt.Errorf("tag name cannot be empty")
 	}
+	if err := validateNoNUL("tag name", tag); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -230,6 +239,9 @@ func (t *Table) TagDelete(_ context.Context, tag string) error {
 	if tag == "" {
 		return fmt.Errorf("tag name cannot be empty")
 	}
+	if err := validateNoNUL("tag name", tag); err != nil {
+		return err
+	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()
 	if t.closed || t.handle == 0 {
@@ -247,6 +259,9 @@ func (t *Table) TagDelete(_ context.Context, tag string) error {
 func (t *Table) TagUpdate(_ context.Context, tag string, version uint64) error {
 	if tag == "" {
 		return fmt.Errorf("tag name cannot be empty")
+	}
+	if err := validateNoNUL("tag name", tag); err != nil {
+		return err
 	}
 	t.mu.RLock()
 	defer t.mu.RUnlock()

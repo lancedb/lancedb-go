@@ -31,6 +31,12 @@ func (t *Table) AddColumns(_ context.Context, transforms []contracts.NewColumnTr
 		if strings.TrimSpace(transform.Expression) == "" {
 			return 0, fmt.Errorf("add_columns: transforms[%d].Expression is empty", i)
 		}
+		if err := validateNoNUL(fmt.Sprintf("add_columns: transforms[%d].Name", i), transform.Name); err != nil {
+			return 0, err
+		}
+		if err := validateNoNUL(fmt.Sprintf("add_columns: transforms[%d].Expression", i), transform.Expression); err != nil {
+			return 0, err
+		}
 		names[i] = transform.Name
 		expressions[i] = transform.Expression
 	}
@@ -64,11 +70,19 @@ func (t *Table) AlterColumns(_ context.Context, alterations []contracts.ColumnAl
 		if strings.TrimSpace(alteration.Path) == "" {
 			return 0, fmt.Errorf("alter_columns: alterations[%d].Path is empty", i)
 		}
+		if err := validateNoNUL(fmt.Sprintf("alter_columns: alterations[%d].Path", i), alteration.Path); err != nil {
+			return 0, err
+		}
 		if alteration.Rename == nil && alteration.Nullable == nil {
 			return 0, fmt.Errorf("alter_columns: alterations[%d] has no rename or nullable change", i)
 		}
 		if alteration.Rename != nil && strings.TrimSpace(*alteration.Rename) == "" {
 			return 0, fmt.Errorf("alter_columns: alterations[%d].Rename is empty string", i)
+		}
+		if alteration.Rename != nil {
+			if err := validateNoNUL(fmt.Sprintf("alter_columns: alterations[%d].Rename", i), *alteration.Rename); err != nil {
+				return 0, err
+			}
 		}
 	}
 	api, err := loadAPI()
@@ -114,6 +128,9 @@ func (t *Table) DropColumns(_ context.Context, names []string) (uint64, error) {
 		if strings.TrimSpace(name) == "" {
 			return 0, fmt.Errorf("drop_columns: names[%d] is empty", i)
 		}
+	}
+	if err := validateNoNULStrings("drop_columns: names", names); err != nil {
+		return 0, err
 	}
 	api, err := loadAPI()
 	if err != nil {
